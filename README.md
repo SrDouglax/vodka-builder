@@ -1,11 +1,11 @@
-# 🐧 Build VODKA for Linux in one command
+# 🐧 VODKA Builder for Linux
 
-Missing the Linux ZIP in the [latest VODKA release](https://github.com/skuza-oss/vodka/releases/latest)? This unofficial script builds the native launcher and bundles it with the matching Windows runtime and shaders from [skuza’s VODKA project](https://github.com/skuza-oss/vodka).
+Missing the Linux ZIP in the [latest VODKA release](https://github.com/skuza-oss/vodka/releases/latest)? **Build it with one command.** This unofficial script builds the native launcher and bundles it with the matching Windows runtime and shaders from [skuza’s VODKA project](https://github.com/skuza-oss/vodka).
 
 Open a terminal in the folder where you want the ZIP. Run as a regular user on **x86-64 Linux** with Bash and curl.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SrDouglax/vodka/main/linux/quick-build.sh | bash
+curl -fsSL https://raw.githubusercontent.com/SrDouglax/vodka-builder/main/linux/quick-build.sh | bash
 ```
 
 [Review the script](linux/quick-build.sh) before running it. It checks build dependencies and asks before using `sudo` to install missing packages on Ubuntu, Debian, Fedora or Arch. Rust, Node and pnpm stay in your user cache.
@@ -28,7 +28,7 @@ Linux support is experimental. You need your own game files, Vulkan and either P
 - Set `NO_COLOR=1` for plain text.
 - Each run prints its log path under `${XDG_CACHE_HOME:-$HOME/.cache}/vodka-build`.
 
-When piping from curl, put these settings directly before `bash`. You can also [download the script](https://raw.githubusercontent.com/SrDouglax/vodka/main/linux/quick-build.sh) and run it locally.
+When piping from curl, put these settings directly before `bash`. You can also [download the script](https://raw.githubusercontent.com/SrDouglax/vodka-builder/main/linux/quick-build.sh) and run it locally.
 
 ```bash
 VODKA_VERSION=v0.7.6 CARGO_BUILD_JOBS=2 bash quick-build.sh
