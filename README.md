@@ -1,5 +1,23 @@
 # VODKA
 
+## 🐧 Build VODKA for Linux in one command
+
+**Missing the Linux download?** Build the native launcher for the latest stable [VODKA release](https://github.com/skuza-oss/vodka/releases/latest) and bundle it with the matching official Windows runtime and shaders. Run this in the folder where you want the ZIP.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SrDouglax/vodka/main/linux/quick-build.sh | bash
+```
+
+Run as a regular user on **x86-64 Linux** with Bash and curl. The script checks dependencies and asks before using `sudo` for missing packages on Ubuntu, Debian, Fedora or Arch. Rust, Node and pnpm stay in your user cache.
+
+**Size guide** · On Zorin OS 18.2, v0.7.6 produced a **21 MiB ZIP**, used 62 MiB extracted and kept 2.6 GiB of build cache. Allow extra space for temporary files.
+
+Extract the ZIP into a new folder and open `vodka-launcher`. Linux support is experimental. Playing requires your own game files, Vulkan and Proton with umu or a configured Wine prefix.
+
+[Review the script](linux/quick-build.sh) · [Build options and logs](linux/README.md#one-command-build) · [Set up the game](linux/README.md#desktop-quick-start)
+
+## About VODKA
+
 **[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
 
 VODKA (by **skuza**) is a high-performance standalone Windows x64 fork of `larp`, an Xbox Series compatibility layer. It runs the title from a copy you supply and focuses on pushing rendered frame rates, VRAM stability, and effortless PC setup.

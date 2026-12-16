@@ -4,6 +4,19 @@ Windows and Linux share one Tauri desktop launcher. On Linux, run the native `vo
 
 You need an x86-64-v3 CPU with AVX2, a current 64-bit Vulkan driver, a supported GPU and your own game files. Check `vulkaninfo --summary` for the hardware GPU before troubleshooting VODKA. A software renderer is unsuitable. The community reported gameplay on NVIDIA with GE-Proton 11-17 in [#204](https://github.com/skuza-oss/vodka/pull/204). That report covers an earlier build. Other drivers, GPUs and releases need testing.
 
+## One-command build
+
+Use the [command at the top of this fork](../README.md) from a writable directory on x86-64 Linux. It builds the launcher locally and writes `vodka-vX.Y.Z-linux-x86_64.zip` and a `.sha256` file there. Existing outputs are preserved. Build on the distribution where you plan to run VODKA so the launcher matches your system libraries.
+
+- **System packages.** The build needs a C/C++ compiler, Python 3.10+, Git, archive tools and the GTK 3, WebKitGTK 4.1, OpenSSL, librsvg, appindicator and xdo development files. Review the package list before approving installation. Other distributions can run the build with these dependencies already installed.
+- **Source and verification.** The script uses the latest stable release from `skuza-oss/vodka`. It checks the portable ZIP against the release checksum and matches its build ID to the source tag. The upstream packager verifies the Linux executable, commit, version and digest. The Windows runtime still runs through Proton or Wine.
+- **Cache and logs.** Allow several GB for the first build. Rust, Node, pnpm, Cargo artifacts and a separate log per run live under `${XDG_CACHE_HOME:-$HOME/.cache}/vodka-build`. The terminal prints the log path at startup. Review logs for personal paths before sharing.
+- **Overrides.** To select a compatible release or reduce CPU use, set `VODKA_VERSION=v0.7.6` or `CARGO_BUILD_JOBS=2` in the environment of **bash**. The default is up to four jobs. Set `NO_COLOR=1` for plain output.
+
+To review the [script](quick-build.sh) first, download it and run `VODKA_VERSION=v0.7.6 CARGO_BUILD_JOBS=2 bash quick-build.sh` from the download folder. The build uses a clean temporary checkout.
+
+The final check reports missing game prerequisites separately. It never installs a runner or downloads Microsoft's shader compiler. Complete step 1 below, extract your ZIP into a fresh folder, run `./vodka-launcher` inside `vodka/` and continue at step 3.
+
 ## Desktop quick start
 
 Use a graphical Linux session with GTK 3, WebKitGTK 4.1, desktop fonts and `xdg-utils` for opening folders and links. On Ubuntu 22.04 the runtime packages include `libgtk-3-0` and `libwebkit2gtk-4.1-0`. Keep the launcher, `vodka.exe`, `linux/` and `shader-replace/` together.
