@@ -105,17 +105,86 @@ install_system() {
     (( ${#missing[@]} == 0 )) || fail "Still missing ${missing[*]}. Check your distribution version."
 }
 
+recent_versions() {
+    # Keep the menu optional if GitHub's public API is unavailable or rate limited.
+    curl -q -fsSL --proto '=https' --max-time 8 \
+        'https://api.github.com/repos/skuza-oss/vodka/releases?per_page=30' \
+        -o "$work/releases.json" 2>> "$log" || return 1
+    python3 - "$work/releases.json" "$tag" 2>> "$log" <<'PY'
+import json, re, sys
+
+with open(sys.argv[1], encoding="utf-8") as data:
+    releases = json.load(data)
+if not isinstance(releases, list):
+    sys.exit(1)
+seen = {sys.argv[2]}
+for release in releases:
+    name = release["tag_name"]
+    if release["draft"] or release["prerelease"] or name in seen:
+        continue
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", name):
+        continue
+    # The first release with linux/build-native.sh was v0.7.2.
+    if tuple(map(int, name[1:].split("."))) < (0, 7, 2):
+        continue
+    assets = {asset["name"] for asset in release["assets"]}
+    if {"SHA256SUMS.txt", "vodka-win64.zip"} <= assets:
+        print(name)
+        seen.add(name)
+        if len(seen) == 8:
+            break
+PY
+}
+
+choose_version() {
+    local list choice index
+    local -a versions=("$tag")
+    if list=$(recent_versions); then
+        if [[ -n $list ]]; then mapfile -t -O 1 versions <<< "$list"; fi
+    else
+        warn 'Could not list older releases. You can still type a version tag.'
+    fi
+    printf '      %s1%s   %s%s%s   Latest stable  ·  Enter\n' "$blue" "$reset" "$bold" "$tag" "$reset"
+    for ((index = 1; index < ${#versions[@]}; index++)); do
+        printf '      %s%d%s   %s\n' "$blue" "$((index + 1))" "$reset" "${versions[index]}"
+    done
+    while true; do
+        printf '      Number or version tag  ·  q to cancel  %s›%s ' "$blue" "$reset"
+        read -r choice || choice=q
+        case "$choice" in
+            ''|latest) return 0 ;;
+            q|Q) info 'Build cancelled.'; exit 0 ;;
+        esac
+        if [[ $choice =~ ^[1-9]$ ]] && (( choice <= ${#versions[@]} )); then
+            tag=${versions[choice-1]}
+            return 0
+        fi
+        if [[ $choice =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tag=v${choice#v}
+            return 0
+        fi
+        warn "Choose 1 to ${#versions[@]}, type a tag like v0.7.5 or press Enter for $tag."
+    done
+}
+
 get_release() {
     local url expected sums
-    tag=${VODKA_VERSION:-}
-    if [[ -z $tag ]]; then
+    tag=${VODKA_VERSION:-latest}
+    if [[ $tag == latest ]]; then
         url=$(curl -q -fsSL --retry 3 --connect-timeout 20 --proto '=https' \
             -o /dev/null -w '%{url_effective}' "$upstream/releases/latest" 2>> "$log")
         tag=${url##*/}
+    else
+        tag=v${tag#v}
     fi
     [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'Expected a stable release tag such as v0.7.6.'
+    # With curl | bash, stdin contains the script. Read choices only from the terminal.
+    if [[ -t 1 && -z ${VODKA_VERSION:-} && -z ${CI:-} ]] && { : < /dev/tty; } 2>/dev/null; then
+        choose_version < /dev/tty
+    fi
     info "Fetching skuza-oss/vodka $tag"
-    quiet git -c advice.detachedHead=false clone --quiet --depth=1 --branch "$tag" "$upstream.git" "$work/src"
+    quiet git -c advice.detachedHead=false clone --quiet --depth=1 --branch "$tag" "$upstream.git" "$work/src" ||
+        fail "Could not fetch $tag. Check the release tag and your connection."
     commit=$(git -C "$work/src" rev-parse HEAD)
     [[ $(git -C "$work/src" rev-parse "refs/tags/$tag^{commit}") == "$commit" ]] ||
         fail "Could not verify the $tag source tag."
@@ -215,11 +284,13 @@ build_launcher() {
 }
 
 make_zip() {
-    local filename
+    local filename launcher=vodka-launcher
     quiet python3 -B "$work/src/linux/package.py" "$work/portable" "$work/linux.tar.gz" \
         --native "$native" --sha256 "$digest" --commit "$commit" --version "${tag#v}" --build-id "$build_id"
     quiet tar -xzf "$work/linux.tar.gz" -C "$work"
-    [[ -x $work/vodka/vodka-launcher ]] || fail 'The packaged launcher is not executable.'
+    # v0.7.2 ships the native launcher alongside the older Python entry point.
+    if [[ -f $work/vodka/vodka-launcher-native ]]; then launcher=vodka-launcher-native; fi
+    [[ -x $work/vodka/$launcher ]] || fail 'The packaged launcher is not executable.'
     staged=$(mktemp -d "$PWD/.vodka-output.XXXXXXXX")
     filename=vodka-$tag-linux-x86_64.zip
     if [[ -e $filename || -L $filename || -e $filename.sha256 || -L $filename.sha256 ]]; then
@@ -234,7 +305,7 @@ make_zip() {
     ok "ZIP tested  ·  $(du -h "$filename" | cut -f1)  ·  $((SECONDS / 60))m $((SECONDS % 60))s"
     printf '\n%sReady%s  %s/%s\n' "$green" "$reset" "$PWD" "$filename"
     info "SHA-256  $(cut -c1-64 "$filename.sha256")"
-    info 'Extract into a new folder on a Linux filesystem and run ./vodka-launcher.'
+    info "Extract into a new folder on a Linux filesystem and run ./$launcher."
 }
 
 check_runtime() {
@@ -273,7 +344,7 @@ main() {
         install_system
     fi
     ok 'Compiler, Python, GTK and WebKitGTK ready'
-    begin 'Match the source and runtime'
+    begin 'Select a VODKA version and verify its files'
     get_release
     begin 'Prepare the local toolchain'
     prepare_tools
